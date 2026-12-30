@@ -30,9 +30,13 @@ class PruneOldNotifications extends Command
                 ->limit($batch)
                 ->pluck('id');
 
-            $deleted = $ids->isEmpty()
-                ? 0
-                : DB::table('notifications')->whereIn('id', $ids)->delete();
+            $deleted = 0;
+
+            // Chunk the id list: PostgreSQL caps a statement at 65535
+            // bound parameters, below the default batch size.
+            foreach ($ids->chunk(5000) as $chunk) {
+                $deleted += DB::table('notifications')->whereIn('id', $chunk)->delete();
+            }
 
             $total += $deleted;
 
